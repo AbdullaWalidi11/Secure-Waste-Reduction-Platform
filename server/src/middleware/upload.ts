@@ -43,3 +43,25 @@ export const uploadProof = multer({
   },
   fileFilter,
 });
+
+const videoFileFilter = (
+  _req: any,
+  file: Express.Multer.File,
+  cb: multer.FileFilterCallback
+) => {
+  const allowedVideoTypes = ['video/mp4', 'video/webm', 'video/quicktime'];
+
+  if (allowedVideoTypes.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    cb(new Error('Sadece MP4, WEBM veya MOV formatında video kanıtı yüklenebilir.'));
+  }
+};
+
+export const uploadVideoProof = multer({
+  storage,
+  limits: {
+    fileSize: 20 * 1024 * 1024, // 20 Megabytes max for short video proof
+  },
+  fileFilter: videoFileFilter,
+});
