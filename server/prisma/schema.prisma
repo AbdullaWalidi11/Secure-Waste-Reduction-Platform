@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User Model: Stores credentials, roles, and points
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  email        String   @unique
+  passwordHash String
+  role         String   @default("USER") // "USER" | "ADMIN"
+  points       Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  ecoActions   EcoAction[]
+  usedVouchers VoucherCode[]
+  rewards      Reward[]
+}
+
+// EcoAction Model: Logged actions requiring proof verification
+model EcoAction {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  actionType    String    // e.g. "REUSABLE_BAG", "PLANTED_TREE"
+  pointsAwarded Int       // Determined server-side; NEVER from client
+  status        String    @default("PENDING_REVIEW") // "PENDING_REVIEW" | "AWAITING_VIDEO" | "APPROVED" | "REJECTED"
+
+  proofPhotoUrl String    // Mandatory photo proof
+  proofVideoUrl String?   // Optional video proof requested by admin
+  adminNote     String?   // Reason if rejected or video required
+  reviewedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([userId, actionType, createdAt])
+}
+
+// VoucherCode Model: Cryptographic single-use codes (Anti-Replay)
+model VoucherCode {
+  id           String    @id @default(cuid())
+  code         String    @unique // Generated with crypto.randomBytes
+  actionType   String    // e.g. "SMART_BIN_RECYCLE"
+  pointsValue  Int
+  isUsed       Boolean   @default(false)
+  usedByUserId String?
+  usedByUser   User?     @relation(fields: [usedByUserId], references: [id])
+  usedAt       DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+// Reward Model: Real-world perks when reaching point milestones
+model Reward {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   // "DISCOUNT_CODE" | "TREE_PLANTED" | "CERTIFICATE"
+  title     String   // e.g. "40% Partner Zero-Waste Store Discount"
+  value     String   // Unique coupon code or verification certificate URL
+  threshold Int      // 1000, 2500, 5000 pts
+  issuedAt  DateTime @default(now())
+}
